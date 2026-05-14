@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider          = "mysql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+}
+
+model produtos {
+  id         Int     @id @default(autoincrement()) @db.UnsignedInt
+  nome       String? @db.VarChar(60)
+  descricao  String? @db.VarChar(155)
+  preco      Decimal @default(0.00) @db.Decimal(10, 2)
+  imagem_url String? @db.VarChar(255)
+  categoria  String? @db.VarChar(50)
+}
+
+model recompensas_disponiveis {
+  id           Int        @id @default(autoincrement()) @db.UnsignedInt
+  titulo       String     @db.VarChar(100)
+  descricao    String?    @db.VarChar(255)
+  pontos       Int        @db.UnsignedInt
+  ativo        Boolean?   @default(true)
+  data_criacao DateTime?  @default(now()) @db.Timestamp(0)
+  validade_ate DateTime?  @db.Date
+  resgates     resgates[] @relation("RecompensaResgates")
+}
+
+model User {
+  id                    Int                   @id @default(autoincrement()) @db.UnsignedInt
+  token                 String                @unique(map: "token") @db.VarChar(12)
+  name                  String?               @map("nome") @db.VarChar(60)
+  email                 String                @unique(map: "email") @db.VarChar(255)
+  senha                 String?               @db.VarChar(64)
+  telefone              String?               @db.VarChar(45)
+  image                 String?               @map("foto") @db.VarChar(255)
+  status                String                @default("ATIVO") @db.VarChar(15)
+  dataUltimoAcesso      DateTime?             @db.DateTime(0)
+  dataUltimaModificacao DateTime              @default(now()) @db.Timestamp(0)
+  tokenSenha            String?               @db.VarChar(100)
+  dataSenha             DateTime?             @db.Timestamp(0)
+  data                  DateTime              @default(now()) @db.Timestamp(0)
+  dataExclusao          DateTime?             @db.Timestamp(0)
+  pontos_total          Int                   @default(0) @db.UnsignedInt
+  emailVerified         DateTime?             @map("email_verified")
+  nivel                 Int                   @default(1) @db.UnsignedInt
+  pontos_acumulados     Int                   @default(0) @db.UnsignedInt
+  pontos_gastos         Int                   @default(0) @db.UnsignedInt
+  atividades_usuario    atividades_usuario[]
+  estatisticas_usuario  estatisticas_usuario?
+  qr_scans              qr_scans[]
+  resgates              resgates[]            @relation("UsuarioResgates")
+  usuarios_conquistas   usuarios_conquistas[]
+
+  @@map("users")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verificationtokens")
+}
+
+model conquistas {
+  id                   Int                   @id @default(autoincrement()) @db.UnsignedInt
+  titulo               String                @db.VarChar(100)
+  descricao            String                @db.VarChar(255)
+  icone                String                @db.VarChar(50)
+  pontos_necessarios   Int?                  @db.UnsignedInt
+  ativo                Boolean               @default(true)
+  data_criacao         DateTime              @default(now()) @db.Timestamp(0)
+  qr_scans_necessarios Int?                  @db.UnsignedInt
+  resgates_necessarios Int?                  @db.UnsignedInt
+  usuarios_conquistas  usuarios_conquistas[]
+}
+
+model usuarios_conquistas {
+  id               Int        @id @default(autoincrement()) @db.UnsignedInt
+  usuario_id       Int        @db.UnsignedInt
+  conquista_id     Int        @db.UnsignedInt
+  desbloqueada     Boolean    @default(false)
+  data_desbloqueio DateTime?  @db.Timestamp(0)
+  conquistas       conquistas @relation(fields: [conquista_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  user             User       @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([usuario_id, conquista_id])
+  @@index([usuario_id], map: "idx_usuario_conquistas")
+  @@index([conquista_id], map: "idx_conquista")
+}
+
+model qr_codes {
+  id        Int       @id @default(autoincrement())
+  codigo    String    @unique(map: "codigo") @db.VarChar(255)
+  descricao String    @db.Text
+  criado_em DateTime? @default(now()) @db.Timestamp(0)
+}
+
+model atividades_usuario {
+  id             Int      @id @default(autoincrement()) @db.UnsignedInt
+  usuario_id     Int      @db.UnsignedInt
+  tipo_atividade String   @db.VarChar(50)
+  descricao      String?  @db.VarChar(255)
+  pontos_ganhos  Int?     @default(0) @db.UnsignedInt
+  data_atividade DateTime @default(now()) @db.Timestamp(0)
+  user           User     @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "atividades_usuario_id_fkey")
+
+  @@index([data_atividade], map: "idx_data_atividade")
+  @@index([tipo_atividade], map: "idx_tipo_atividade")
+  @@index([usuario_id], map: "idx_usuario_atividades")
+}
+
+model estatisticas_usuario {
+  id               Int       @id @default(autoincrement()) @db.UnsignedInt
+  usuario_id       Int       @unique(map: "usuario_id") @db.UnsignedInt
+  total_qr_scans   Int?      @default(0) @db.UnsignedInt
+  ultima_atividade DateTime? @db.Timestamp(0)
+  atualizado_em    DateTime  @default(now()) @db.Timestamp(0)
+  user             User      @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: Restrict, map: "estatisticas_usuario_id_fkey")
+
+  @@index([usuario_id], map: "idx_usuario_stats")
+}
+
+model qr_scans {
+  id            Int      @id @default(autoincrement()) @db.UnsignedInt
+  usuario_id    Int      @db.UnsignedInt
+  codigo_qr     String   @db.VarChar(255)
+  pontos_ganhos Int?     @default(10) @db.UnsignedInt
+  data_scan     DateTime @default(now()) @db.Timestamp(0)
+  user          User     @relation(fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@index([data_scan], map: "idx_data_scan")
+  @@index([usuario_id], map: "idx_usuario_scans")
+}
+
+model resgates {
+  id                      Int                     @id @default(autoincrement()) @db.UnsignedInt
+  usuario_id              Int                     @db.UnsignedInt
+  recompensa_id           Int                     @db.UnsignedInt
+  data_resgate            DateTime?               @default(now()) @db.Timestamp(0)
+  data_validade           DateTime?               @db.Timestamp(0)
+  codigo_offline          String?                 @unique @db.VarChar(20)
+  utilizado               Boolean                 @default(false) 
+  recompensas_disponiveis recompensas_disponiveis @relation("RecompensaResgates", fields: [recompensa_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_recompensa_resgates")
+  usuarios                User                    @relation("UsuarioResgates", fields: [usuario_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_usuario_resgates")
+
+  @@index([usuario_id], map: "idx_usuario_resgates")
+  @@index([recompensa_id], map: "idx_recompensa_resgates")
+}
